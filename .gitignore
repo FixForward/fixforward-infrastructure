@@ -1,39 +1,88 @@
-# Environment variables and secrets
+# ==========================================
+# Environment Variables and Secrets
+# ==========================================
 .env
 .env.*
 !.env.example
 
-# Java
+# ==========================================
+# Java / Maven
+# ==========================================
 target/
 *.class
 *.jar
 *.war
+HELP.md
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
 
-# Node.js
+# ==========================================
+# Node.js / React / Vite
+# ==========================================
 node_modules/
 dist/
 
-# Python
+# ==========================================
+# Python / Machine Learning
+# ==========================================
 __pycache__/
 *.py[cod]
 .venv/
 venv/
+env/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 
-# IDE
+# ==========================================
+# IDEs
+# ==========================================
 .vscode/
 .idea/
+*.iws
+*.iml
+*.ipr
 
-# Operating system
+# Eclipse / Spring Tool Suite
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+# NetBeans
+/nbproject/private/
+/nbbuild/
+/nbdist/
+/dist/
+/build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# ==========================================
+# Operating System Files
+# ==========================================
 .DS_Store
 Thumbs.db
 
+# ==========================================
 # Logs
+# ==========================================
 *.log
 logs/
 
-# Temporary files
+# ==========================================
+# Temporary / Backup Files
+# ==========================================
 *.tmp
 *.bak
 
-# Silo / S3-compatible object storage runtime data
+# ==========================================
+# MinIO Local Runtime Data
+# ==========================================
 docker/minio/data/
