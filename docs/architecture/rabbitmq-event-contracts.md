@@ -143,3 +143,43 @@ Example:
 - AI Service owns assessment/task lifecycle, validated assessment persistence, terminal event creation and publication/outbox.
 - Repair Request Service owns repair-request state changes, event consumption, idempotency records, consumer queue/binding, retry policy and DLQ handling.
 - Neither service reads or writes the other service's database.
+
+
+## 7. Repair request submission event — AI Service consumer
+
+The Repair Request Service producer publishes RepairRequestSubmitted v1 only
+after the repair request has been committed. The AI Service owns the consumer
+queue and dead-letter resources.
+
+| Element | Value |
+|---|---|
+| Main exchange | `fixforward.events` (durable topic) |
+| Event name | `RepairRequestSubmitted` |
+| Producer routing key | `repair-request.submitted.v1` |
+| Consumer queue | `fixforward.ai-service.repair-request-submitted` (durable) |
+| Dead-letter exchange | `fixforward.events.dlx` (durable direct) |
+| Dead-letter queue | `fixforward.ai-service.repair-request-submitted.dlq` (durable) |
+| Dead-letter routing key | `ai-service.repair-request-submitted.dead` |
+
+The producer JSON is the flat v1 RepairRequestSubmittedEvent shape:
+`eventId` (UUID), `eventType` (exactly `RepairRequestSubmitted`),
+`schemaVersion` (integer 1), `occurredAt` (ISO-8601), `repairRequestId`,
+`customerId`, `productId`, `status`, `attachmentDocumentIds` (list),
+and `faultDetails` containing `id`, `faultDescription`, optional
+`errorCode`, and optional `additionalInformation`. The event excludes
+document binaries and authentication tokens.
+
+The AI consumer maps the fault description, error code and additional
+information into the existing assessment input. Product category, brand,
+model, structured symptoms and attempted troubleshooting are not currently
+provided and must not be inferred from identifiers. Any enrichment requires
+a compatible producer contract extension or a separately agreed authorised
+lookup.
+
+The AI Service validates event type, schema version and required identifiers.
+It acknowledges only after the assessment orchestration returns successfully.
+Transient assessment failures are retried with broker backoff aligned to the
+persisted AI retry schedule; exhausted/rejected deliveries are dead-lettered.
+AI task uniqueness and completed-task handling protect against duplicate
+submission deliveries. The AI Service owns this queue, binding, retry
+configuration and DLQ; it does not access the Repair Request database.
