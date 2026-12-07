@@ -183,3 +183,26 @@ persisted AI retry schedule; exhausted/rejected deliveries are dead-lettered.
 AI task uniqueness and completed-task handling protect against duplicate
 submission deliveries. The AI Service owns this queue, binding, retry
 configuration and DLQ; it does not access the Repair Request database.
+
+
+## 8. Repair job status notification integration — R6.11 / R7
+
+The Booking and Job Service publishes `RepairJobStatusChanged` v1 on the existing shared exchange and routing key. The initial Notification Service consumer is limited to customer in-app notifications.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `eventId` | UUID string | Unique event identity and idempotency key |
+| `eventType` | string | Exactly `RepairJobStatusChanged` |
+| `schemaVersion` | integer | `1` |
+| `occurredAt` | ISO-8601 timestamp | Time the committed status transition occurred |
+| `repairJobId` | UUID string | Repair job whose status changed |
+| `bookingId` | UUID string | Booking associated with the repair job |
+| `customerId` | UUID string | Customer recipient ID copied from the Booking aggregate |
+| `previousStatus` | string | Status before the transition |
+| `newStatus` | string | Status after the transition |
+
+The routing key remains `repair-job.status-changed.v1`; the exchange remains `fixforward.events`. The additive `customerId` field is part of the initial v1 consumer contract and is required by the Notification Service. It is populated by the Booking and Job Service from its locally-owned Booking record. No cross-service database lookup is permitted.
+
+The Notification Service owns a dedicated durable queue bound only to `repair-job.status-changed.v1` and a dedicated dead-letter queue. It maps `customerId` to `RecipientType.CUSTOMER`, creates an in-app `REPAIR_JOB_UPDATE`, and deduplicates by event ID plus notification purpose. The message is acknowledged only after persistence succeeds. Invalid payloads are dead-lettered; transient failures are requeued pending the consumer's controlled retry policy.
+
+This initial agreement does not authorize provider, technician or admin notifications, email delivery, or consumption of AI assessment events. AI assessment recipient mapping remains a separate contract decision. The AI assessment routes and payloads in sections 1–7 are unchanged.
