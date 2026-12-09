@@ -55,8 +55,8 @@ Required `data` fields:
 | `repairRequestId` | UUID string | Repair request being assessed |
 | `aiTaskId` | UUID string | Persisted AI task |
 | `assessmentId` | UUID string | Persisted validated assessment |
-| `assessmentSchemaVersion` | string | Version of the persisted assessment DTO; currently `"1"` |
-| `assessment` | object | The persisted, validated assessment information matching `assessmentSchemaVersion` |
+| `assessmentSchemaVersion` | string | Version of the persisted assessment DTO; currently `"2"` |
+| `assessment` | object | The persisted, validated assessment information matching `assessmentSchemaVersion`; schema v2 includes `faultCategory` and non-empty `requiredSkills` |
 
 Example (assessment object abbreviated to illustrate the envelope; its internal fields follow the persisted assessment DTO):
 
@@ -72,8 +72,11 @@ Example (assessment object abbreviated to illustrate the envelope; its internal 
     "repairRequestId": "6170d214-3484-4d9e-a996-c56af173bce9",
     "aiTaskId": "4c44d0a1-9702-4b93-b5ad-0c3ef6a5b7d1",
     "assessmentId": "7e7c9529-c8d9-4e44-9efc-59b38374555c",
-    "assessmentSchemaVersion": "1",
-    "assessment": {}
+    "assessmentSchemaVersion": "2",
+    "assessment": {
+      "faultCategory": "APPLIANCE_DIAGNOSTICS",
+      "requiredSkills": ["appliance diagnostics"]
+    }
   }
 }
 ```
