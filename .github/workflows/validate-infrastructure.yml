@@ -1,4 +1,3 @@
-
 name: Validate Infrastructure
 
 on:
@@ -12,11 +11,14 @@ on:
 jobs:
   validate:
     name: Validate Docker Compose
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Prepare placeholder-only local environment
+        run: cp .env.example .env
 
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
