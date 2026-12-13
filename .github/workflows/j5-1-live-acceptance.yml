@@ -144,7 +144,10 @@ jobs:
           PAYLOAD=$(printf '%s' "$TOKEN" | cut -d. -f2 | tr '_-' '/+' )
           PAYLOAD="${PAYLOAD}$(printf '=%.0s' $(seq 1 $(( (4 - ${#PAYLOAD} % 4) % 4 ))))"
           printf '%s' "$PAYLOAD" | base64 -d > /tmp/token-payload.json
-          jq -e --arg iss 'http://identity-service:8080' '.iss == $iss and (.aud | if type == "array" then index("fixforward-api") != null else . == "fixforward-api" end)' /tmp/token-payload.json
+          echo "Observed customer JWT issuer/audience:"
+          jq '{iss, aud}' /tmp/token-payload.json
+          jq -e --arg iss 'http://identity-service:8080' '.iss == $iss' /tmp/token-payload.json
+          jq -e '(.aud | if type == "array" then index("fixforward-api") != null else . == "fixforward-api" end)' /tmp/token-payload.json
 
           PROFILE_STATUS=$(curl --silent --show-error -o /tmp/profile.json -w '%{http_code}' \
             -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/identity/customer/me")
