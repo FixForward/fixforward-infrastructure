@@ -51,6 +51,7 @@ try {
         $Rsa.Dispose()
     }
     foreach ($Name in @(
+        "FIXFORWARD_JWT_SECRET",
         "MATCHING_OAUTH2_CLIENT_SECRET",
         "DOCUMENT_OAUTH2_CLIENT_SECRET",
         "QUOTATION_OAUTH2_CLIENT_SECRET",
@@ -58,7 +59,10 @@ try {
         "NOTIFICATION_OAUTH2_CLIENT_SECRET"
     )) {
         $RandomBytes = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
-        $Secret = [Convert]::ToBase64String($RandomBytes).TrimEnd("=").Replace("+", "-").Replace("/", "_")
+        $Secret = [Convert]::ToBase64String($RandomBytes)
+        if ($Name -ne "FIXFORWARD_JWT_SECRET") {
+            $Secret = $Secret.TrimEnd("=").Replace("+", "-").Replace("/", "_")
+        }
         Set-GeneratedEnvironmentValue $Name $Secret
     }
     [System.IO.File]::WriteAllText(".env", $script:EnvironmentText, [System.Text.UTF8Encoding]::new($false))
