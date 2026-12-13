@@ -117,6 +117,7 @@ jobs:
           {
             echo "OAUTH2_RSA_PRIVATE_KEY_BASE64=$private_key"
             echo "OAUTH2_RSA_PUBLIC_KEY_BASE64=$public_key"
+            echo "FIXFORWARD_JWT_SECRET=$(openssl rand -base64 32 | tr -d '\n')"
             echo "MATCHING_OAUTH2_CLIENT_SECRET=ci-$GITHUB_RUN_ID-matching"
             echo "DOCUMENT_OAUTH2_CLIENT_SECRET=ci-$GITHUB_RUN_ID-document"
             echo "QUOTATION_OAUTH2_CLIENT_SECRET=ci-$GITHUB_RUN_ID-quotation"
