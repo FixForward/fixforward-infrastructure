@@ -1,0 +1,404 @@
+name: fixforward
+
+x-app-env: &app-env
+  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
+  JWT_ISSUER: ${JWT_ISSUER:-http://identity-service:8080}
+  JWT_AUDIENCE: ${JWT_AUDIENCE:-fixforward-api}
+  JWT_JWKS_URI: http://identity-service:8080/oauth2/jwks
+  IDENTITY_ISSUER: ${JWT_ISSUER:-http://identity-service:8080}
+  IDENTITY_JWKS_URI: http://identity-service:8080/oauth2/jwks
+  OAUTH2_AUDIENCE: ${OAUTH2_AUDIENCE:-fixforward-internal-services}
+  DB_USERNAME: ${APP_DB_USERNAME:-fixforward}
+  DB_PASSWORD: ${APP_DB_PASSWORD:-change_me}
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-fixforward}
+  RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-change_me}
+
+services:
+  postgres-bootstrap:
+    image: postgres:16
+    profiles: [core, full]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-fixforward}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      APP_DB_USERNAME: ${APP_DB_USERNAME:-fixforward}
+    entrypoint: [bash, -ec]
+    command:
+      - |
+        for database in fixforward_identity_db fixforward_product_db provider_db repair_request_db matching_db fixforward_ai_db fixforward_document_db booking_job_db notification_db; do
+          if ! psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$$database'" | grep -q 1; then
+            createdb --owner="$$APP_DB_USERNAME" "$$database"
+          fi
+        done
+        echo "Service databases are ready."
+    restart: "no"
+
+  identity-service:
+    profiles: [core, full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-identity-service"}
+    ports: ["127.0.0.1:${IDENTITY_PORT:-8080}:8080"]
+    environment:
+      <<: *app-env
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: ${APP_DB_USERNAME:-fixforward}
+      DB_PASSWORD: ${APP_DB_PASSWORD:-change_me}
+      JWT_SECRET: local-only-not-used-for-rs256
+      JWT_PRIVATE_KEY: ${OAUTH2_RSA_PRIVATE_KEY_BASE64}
+      JWT_PUBLIC_KEY: ${OAUTH2_RSA_PUBLIC_KEY_BASE64}
+      OAUTH2_RSA_PRIVATE_KEY_BASE64: ${OAUTH2_RSA_PRIVATE_KEY_BASE64}
+      OAUTH2_RSA_PUBLIC_KEY_BASE64: ${OAUTH2_RSA_PUBLIC_KEY_BASE64}
+      OAUTH2_ENABLED: "true"
+      OAUTH2_ISSUER: ${JWT_ISSUER:-http://identity-service:8080}
+      OAUTH2_AUDIENCE: ${JWT_AUDIENCE:-fixforward-api}
+      RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-fixforward}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-change_me}
+      MATCHING_OAUTH2_CLIENT_ID: matching-service
+      MATCHING_OAUTH2_CLIENT_SECRET: ${MATCHING_OAUTH2_CLIENT_SECRET}
+      DOCUMENT_OAUTH2_CLIENT_ID: document-service
+      DOCUMENT_OAUTH2_CLIENT_SECRET: ${DOCUMENT_OAUTH2_CLIENT_SECRET}
+      QUOTATION_OAUTH2_CLIENT_ID: quotation-service
+      QUOTATION_OAUTH2_CLIENT_SECRET: ${QUOTATION_OAUTH2_CLIENT_SECRET}
+      BOOKING_OAUTH2_CLIENT_ID: booking-service
+      BOOKING_OAUTH2_CLIENT_SECRET: ${BOOKING_OAUTH2_CLIENT_SECRET}
+      NOTIFICATION_OAUTH2_CLIENT_ID: notification-service
+      NOTIFICATION_OAUTH2_CLIENT_SECRET: ${NOTIFICATION_OAUTH2_CLIENT_SECRET}
+    depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8080/actuator/health]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  product-service:
+    profiles: [core, full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-product-service"}
+    ports: ["127.0.0.1:${PRODUCT_PORT:-8082}:8082"]
+    environment:
+      <<: *app-env
+      DB_URL: jdbc:postgresql://postgres:5432/fixforward_product_db
+      OAUTH2_RESOURCE_SERVER_ENABLED: "true"
+    depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
+      identity-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8082/actuator/health]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  provider-service:
+    profiles: [core, full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-provider-service"}
+    ports: ["127.0.0.1:${PROVIDER_PORT:-8083}:8080"]
+    environment:
+      <<: *app-env
+      DB_URL: jdbc:postgresql://postgres:5432/provider_db
+      OAUTH2_RESOURCE_SERVER_ENABLED: "true"
+      IDENTITY_USER_ISSUER: ${JWT_ISSUER:-http://identity-service:8080}
+    depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
+      identity-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8080/actuator/health]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  repair-request-service:
+    profiles: [core, full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-repair-request-service"}
+    ports: ["127.0.0.1:${REPAIR_REQUEST_PORT:-8081}:8080"]
+    environment:
+      <<: *app-env
+      DB_URL: jdbc:postgresql://postgres:5432/repair_request_db
+      SERVER_PORT: 8080
+      PRODUCT_SERVICE_BASE_URL: http://product-service:8082
+      DOCUMENT_SERVICE_BASE_URL: http://document-service:8089
+      OAUTH2_RESOURCE_SERVER_ENABLED: "true"
+      IDENTITY_CUSTOMER_ISSUER: ${JWT_ISSUER:-http://identity-service:8080}
+    depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+      identity-service: {condition: service_healthy}
+      product-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8080/actuator/health]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  matching-service:
+    profiles: [core, full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-matching-service"}
+    ports: ["127.0.0.1:${MATCHING_PORT:-8186}:8080"]
+    environment:
+      <<: *app-env
+      MATCHING_DB_URL: jdbc:postgresql://postgres:5432/matching_db
+      MATCHING_DB_USERNAME: ${APP_DB_USERNAME:-fixforward}
+      MATCHING_DB_PASSWORD: ${APP_DB_PASSWORD:-change_me}
+      OAUTH2_TOKEN_URI: http://identity-service:8080/oauth2/token
+      MATCHING_OAUTH2_CLIENT_ID: matching-service
+      MATCHING_OAUTH2_CLIENT_SECRET: ${MATCHING_OAUTH2_CLIENT_SECRET}
+      REPAIR_REQUEST_SERVICE_URL: http://repair-request-service:8080
+      PROVIDER_SERVICE_URL: http://provider-service:8080
+      PRODUCT_SERVICE_URL: http://product-service:8082
+      DOCUMENT_SERVICE_URL: http://document-service:8089
+      AI_SERVICE_URL: http://ai-service:8084
+    depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+      identity-service: {condition: service_healthy}
+      repair-request-service: {condition: service_healthy}
+      provider-service: {condition: service_healthy}
+      product-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8080/actuator/health]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  api-gateway:
+    profiles: [core, full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-api-gateway"}
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8086}:8086"]
+    environment:
+      <<: *app-env
+      GATEWAY_PORT: 8086
+      IDENTITY_SERVICE_URL: http://identity-service:8080
+      PRODUCT_SERVICE_URL: http://product-service:8082
+      DOCUMENT_SERVICE_URL: http://document-service:8089
+      REPAIR_REQUEST_SERVICE_URL: http://repair-request-service:8080
+      QUOTATION_SERVICE_URL: http://quotation-service:8085
+      LIFECYCLE_SERVICE_URL: http://lifecycle-service:8087
+      NOTIFICATION_SERVICE_URL: http://notification-service:8080
+      PROVIDER_SERVICE_URL: http://provider-service:8080
+      MATCHING_SERVICE_URL: http://matching-service:8080
+      BOOKING_JOB_SERVICE_URL: http://booking-service:8086
+      AI_SERVICE_URL: http://ai-service:8084
+      IDENTITY_JWKS_URI: http://identity-service:8080/oauth2/jwks
+      FRONTEND_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-8089}
+    depends_on:
+      identity-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8086/actuator/health/readiness]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 45s
+
+  ai-service:
+    profiles: [full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-ai-service"}
+    ports: ["127.0.0.1:${AI_PORT:-8084}:8084"]
+    environment:
+      <<: *app-env
+      SERVER_PORT: 8084
+      DB_URL: jdbc:postgresql://postgres:5432/fixforward_ai_db
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-fixforward}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-change_me}
+      OAUTH2_RESOURCE_SERVER_ENABLED: "true"
+      PRODUCT_SERVICE_BASE_URL: http://product-service:8082
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+      identity-service: {condition: service_healthy}
+      product-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8084/actuator/health/readiness]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  document-service:
+    profiles: [full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-document-service"}
+    ports: ["127.0.0.1:${DOCUMENT_PORT:-8189}:8089"]
+    environment:
+      <<: *app-env
+      SERVER_PORT: 8089
+      DB_URL: jdbc:postgresql://postgres:5432/fixforward_document_db
+      S3_ENDPOINT: http://minio:9000
+      S3_PRESIGNED_ENDPOINT: http://localhost:${MINIO_API_PORT:-9000}
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-fixforward}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-change_me}
+      S3_BUCKET: ${S3_BUCKET:-fixforward-documents}
+      AI_SERVICE_BASE_URL: http://ai-service:8084
+      PRODUCT_SERVICE_BASE_URL: http://product-service:8082
+      IDENTITY_TOKEN_URI: http://identity-service:8080/oauth2/token
+      DOCUMENT_OAUTH2_CLIENT_ID: document-service
+      DOCUMENT_OAUTH2_CLIENT_SECRET: ${DOCUMENT_OAUTH2_CLIENT_SECRET}
+      OAUTH2_RESOURCE_SERVER_ENABLED: "true"
+    depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
+      identity-service: {condition: service_healthy}
+      ai-service: {condition: service_healthy}
+      minio-bucket-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8089/actuator/health]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 75s
+
+  minio-bucket-init:
+    image: pgsty/mc:RELEASE.2026-12-07T07-00-00Z
+    profiles: [full]
+    depends_on:
+      minio: {condition: service_healthy}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-fixforward}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change_me}
+      S3_BUCKET: ${S3_BUCKET:-fixforward-documents}
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "local/$$S3_BUCKET"
+    restart: "no"
+
+  quotation-service:
+    profiles: [full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-quotation-service"}
+    ports: ["127.0.0.1:${QUOTATION_PORT:-8085}:8085"]
+    environment:
+      <<: *app-env
+      SERVER_PORT: 8085
+      DB_URL: jdbc:postgresql://postgres:5432/fixforward_quotation_db
+      DB_DRIVER: org.postgresql.Driver
+      FLYWAY_ENABLED: "true"
+      IDENTITY_TOKEN_URI: http://identity-service:8080/oauth2/token
+      QUOTATION_OAUTH2_CLIENT_ID: quotation-service
+      QUOTATION_OAUTH2_CLIENT_SECRET: ${QUOTATION_OAUTH2_CLIENT_SECRET}
+      REPAIR_REQUEST_SERVICE_URL: http://repair-request-service:8080
+      MATCHING_SERVICE_URL: http://matching-service:8080
+      PROVIDER_SERVICE_URL: http://provider-service:8080
+      AI_SERVICE_BASE_URL: http://ai-service:8084
+    depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+      identity-service: {condition: service_healthy}
+      repair-request-service: {condition: service_healthy}
+      matching-service: {condition: service_healthy}
+      provider-service: {condition: service_healthy}
+      ai-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8085/actuator/health]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  booking-service:
+    profiles: [full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-booking-job-service"}
+    ports: ["127.0.0.1:${BOOKING_PORT:-8187}:8086"]
+    environment:
+      <<: *app-env
+      SERVER_PORT: 8086
+      DB_URL: jdbc:postgresql://postgres:5432/booking_job_db
+      IDENTITY_TOKEN_URI: http://identity-service:8080/oauth2/token
+      BOOKING_OAUTH2_CLIENT_ID: booking-service
+      BOOKING_OAUTH2_CLIENT_SECRET: ${BOOKING_OAUTH2_CLIENT_SECRET}
+      QUOTATION_SERVICE_URL: http://quotation-service:8085
+      REPAIR_REQUEST_SERVICE_URL: http://repair-request-service:8080
+      PRODUCT_SERVICE_URL: http://product-service:8082
+    depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+      identity-service: {condition: service_healthy}
+      quotation-service: {condition: service_healthy}
+      repair-request-service: {condition: service_healthy}
+      product-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8086/actuator/health/readiness]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  notification-service:
+    profiles: [full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-notification-service"}
+    ports: ["127.0.0.1:${NOTIFICATION_PORT:-8188}:8080"]
+    environment:
+      <<: *app-env
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      RABBITMQ_LISTENER_AUTO_STARTUP: "true"
+      CUSTOMER_JWT_JWKS_URI: http://identity-service:8080/oauth2/jwks
+      CUSTOMER_JWT_ISSUER: ${JWT_ISSUER:-http://identity-service:8080}
+      IDENTITY_BASE_URL: http://identity-service:8080
+      IDENTITY_TOKEN_URI: http://identity-service:8080/oauth2/token
+      NOTIFICATION_OAUTH2_CLIENT_ID: notification-service
+      NOTIFICATION_OAUTH2_CLIENT_SECRET: ${NOTIFICATION_OAUTH2_CLIENT_SECRET}
+      REPAIR_REQUEST_BASE_URL: http://repair-request-service:8080
+      PROVIDER_SERVICE_BASE_URL: http://provider-service:8080
+      NOTIFICATION_EMAIL_ENABLED: "false"
+    depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+      identity-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8080/actuator/health/readiness]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  lifecycle-service:
+    profiles: [full]
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-lifecycle-service"}
+    ports: ["127.0.0.1:${LIFECYCLE_PORT:-8087}:8087"]
+    environment:
+      <<: *app-env
+      SERVER_PORT: 8087
+      PRODUCT_SERVICE_URL: http://product-service:8082
+      AI_SERVICE_URL: http://ai-service:8084
+      QUOTATION_SERVICE_URL: http://quotation-service:8085
+    depends_on:
+      identity-service: {condition: service_healthy}
+      product-service: {condition: service_healthy}
+      ai-service: {condition: service_healthy}
+      quotation-service: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8087/actuator/health]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  frontend:
+    profiles: [full]
+    build:
+      context: ${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:${GATEWAY_PORT:-8086}
+    ports: ["127.0.0.1:${FRONTEND_PORT:-8089}:80"]
+    depends_on:
+      api-gateway: {condition: service_healthy}
+
+
