@@ -152,4 +152,3 @@ jobs:
         if: always()
         run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full down --volumes --remove-orphans
 
-
