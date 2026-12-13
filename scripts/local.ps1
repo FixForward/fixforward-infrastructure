@@ -64,7 +64,11 @@ try {
     [System.IO.File]::WriteAllText(".env", $script:EnvironmentText, [System.Text.UTF8Encoding]::new($false))
 
     if ($Profile -ne "infra") {
-        $SourceRoot = Join-Path $Root "..\fullstack-checkouts"
+        $SourceRootSetting = [regex]::Match($script:EnvironmentText, "(?m)^FIXFORWARD_SOURCE_ROOT=(.*)$").Groups[1].Value.Trim()
+        if ([string]::IsNullOrWhiteSpace($SourceRootSetting)) {
+            throw "FIXFORWARD_SOURCE_ROOT is missing in .env."
+        }
+        $SourceRoot = [System.IO.Path]::GetFullPath((Join-Path $Root $SourceRootSetting))
         $RequiredCheckouts = @(
             "fixforward-identity-service", "fixforward-api-gateway", "fixforward-product-service",
             "fixforward-provider-service", "fixforward-repair-request-service", "fixforward-matching-service"
@@ -112,5 +116,4 @@ try {
 finally {
     Pop-Location
 }
-
 
