@@ -6,7 +6,7 @@ This repository owns local infrastructure and multi-service orchestration for Fi
 
 - Windows 11 with Docker Desktop running Linux containers and WSL 2
 - Git and PowerShell 7 or later
-- A checkout of each FixForward service under ../fullstack-checkouts (change FIXFORWARD_SOURCE_ROOT in .env to use another location)
+- A checkout of each FixForward service under ./fullstack-checkouts (change FIXFORWARD_SOURCE_ROOT in .env to use another location)
 
 The full profile builds images from clean source checkouts. It does not depend on prebuilt Maven target directories.
 
@@ -72,4 +72,3 @@ Use the reset action only when you intend to delete PostgreSQL, RabbitMQ, and ob
 The full profile can start without a hosted AI key, but calls to models that require OpenAI must have OPENAI_API_KEY set. Local email delivery is disabled. OAuth machine clients and signing keys are generated for development only.
 
 A healthy Compose stack is not proof that the complete journey passed. Customer/provider records and technicians still need to be seeded, and MATCHED / NO_ELIGIBLE_PROVIDERS, document extraction, quotation acceptance, booking creation, notification delivery, authorization isolation, and passport/lifecycle behavior must be exercised with real service responses. The dedicated complaints/disputes Case Management API is not part of the current service set. Track the remaining deployed journey in [infrastructure issue #7](https://github.com/FixForward/fixforward-infrastructure/issues/7), local journey and seeding acceptance in [issue #8](https://github.com/FixForward/fixforward-infrastructure/issues/8), and the missing Case Management API in [issue #10](https://github.com/FixForward/fixforward-infrastructure/issues/10).
-
