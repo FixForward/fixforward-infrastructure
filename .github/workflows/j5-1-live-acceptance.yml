@@ -1,0 +1,174 @@
+name: J5.1 Gateway-Identity live acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/j5-1-live-acceptance.yml"
+      - "docker-compose.yml"
+      - "docker-compose.full.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/j5-1-live-acceptance.yml"
+      - "docker-compose.yml"
+      - "docker-compose.full.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: j5-1-live-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gateway-identity-live:
+    name: Identity + Gateway live OAuth/JWT acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout infrastructure
+        uses: actions/checkout@v4
+
+      - name: Checkout Identity
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-identity-service
+          ref: main
+          path: fullstack-checkouts/fixforward-identity-service
+
+      - name: Checkout API Gateway
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-api-gateway
+          ref: main
+          path: fullstack-checkouts/fixforward-api-gateway
+
+      - name: Create isolated local-only credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .ci-keys
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .ci-keys/private.pem
+          openssl pkcs8 -topk8 -nocrypt -in .ci-keys/private.pem -outform DER | base64 -w0 > .ci-keys/private.b64
+          openssl pkey -in .ci-keys/private.pem -pubout -outform DER | base64 -w0 > .ci-keys/public.b64
+          random_secret() { openssl rand -base64 48 | tr -d '\n'; }
+          DB_PASSWORD="$(random_secret)"
+          cat > .env <<EOF
+          POSTGRES_HOST=postgres
+          POSTGRES_PORT=5432
+          POSTGRES_USER=fixforward
+          POSTGRES_PASSWORD=$DB_PASSWORD
+          POSTGRES_DB=fixforward
+          RABBITMQ_HOST=rabbitmq
+          RABBITMQ_PORT=5672
+          RABBITMQ_MANAGEMENT_PORT=15672
+          RABBITMQ_DEFAULT_USER=fixforward
+          RABBITMQ_DEFAULT_PASS=$(random_secret)
+          MINIO_ROOT_USER=fixforward
+          MINIO_ROOT_PASSWORD=$(random_secret)
+          MINIO_API_PORT=9000
+          MINIO_CONSOLE_PORT=9001
+          MINIO_ENDPOINT=http://minio:9000
+          SPRING_PROFILES_ACTIVE=local
+          FIXFORWARD_SOURCE_ROOT=./fullstack-checkouts
+          APP_DB_USERNAME=fixforward
+          APP_DB_PASSWORD=$DB_PASSWORD
+          S3_BUCKET=fixforward-documents
+          IDENTITY_PORT=8080
+          REPAIR_REQUEST_PORT=8081
+          PRODUCT_PORT=8082
+          PROVIDER_PORT=8083
+          AI_PORT=8084
+          QUOTATION_PORT=8085
+          GATEWAY_PORT=8086
+          LIFECYCLE_PORT=8087
+          FRONTEND_PORT=8089
+          MATCHING_PORT=8186
+          BOOKING_PORT=8187
+          NOTIFICATION_PORT=8188
+          DOCUMENT_PORT=8189
+          JWT_ISSUER=http://identity-service:8080
+          JWT_AUDIENCE=fixforward-api
+          OAUTH2_AUDIENCE=fixforward-internal-services
+          FIXFORWARD_JWT_SECRET=$(random_secret)
+          MATCHING_OAUTH2_CLIENT_SECRET=$(random_secret)
+          DOCUMENT_OAUTH2_CLIENT_SECRET=$(random_secret)
+          QUOTATION_OAUTH2_CLIENT_SECRET=$(random_secret)
+          BOOKING_OAUTH2_CLIENT_SECRET=$(random_secret)
+          NOTIFICATION_OAUTH2_CLIENT_SECRET=$(random_secret)
+          OAUTH2_RSA_PRIVATE_KEY_BASE64=$(cat .ci-keys/private.b64)
+          OAUTH2_RSA_PUBLIC_KEY_BASE64=$(cat .ci-keys/public.b64)
+          OPENAI_API_KEY=
+          EOF
+
+      - name: Validate Compose configuration
+        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml config --quiet
+
+      - name: Build and start live core stack
+        run: docker compose --env-file .env --parallel 1 -f docker-compose.yml -f docker-compose.full.yml up -d --build --wait --wait-timeout 900 identity-service api-gateway
+
+      - name: Verify Identity and Gateway health
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 20 --retry-delay 3 http://localhost:8080/api/v1/identity/health
+          curl --fail --silent --show-error --retry 20 --retry-delay 3 http://localhost:8086/actuator/health/readiness
+
+      - name: Register, login, validate JWKS and exercise protected route through Gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=http://localhost:8086
+          EMAIL="j5-1-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.test"
+          PASSWORD="J5-1-Acceptance-${GITHUB_RUN_ID}-Strong!"
+          REGISTER_STATUS=$(curl --silent --show-error -o /tmp/register.json -w '%{http_code}' \
+            -H 'Content-Type: application/json' \
+            -d "$(jq -n --arg name 'J5.1 Acceptance Customer' --arg email "$EMAIL" --arg password "$PASSWORD" '{fullName:$name,email:$email,password:$password}')" \
+            "$BASE/api/v1/identity/register")
+          test "$REGISTER_STATUS" = "201"
+          jq -e --arg email "$EMAIL" '.email == $email and .role != null' /tmp/register.json
+
+          LOGIN_STATUS=$(curl --silent --show-error -o /tmp/login.json -w '%{http_code}' \
+            -H 'Content-Type: application/json' \
+            -d "$(jq -n --arg email "$EMAIL" --arg password "$PASSWORD" '{email:$email,password:$password}')" \
+            "$BASE/api/v1/identity/login")
+          test "$LOGIN_STATUS" = "200"
+          TOKEN=$(jq -er '.accessToken' /tmp/login.json)
+          test "$(jq -r '.tokenType' /tmp/login.json)" = "Bearer"
+
+          curl --fail --silent --show-error "$BASE/oauth2/jwks" -o /tmp/jwks.json
+          jq -e '.keys | any(.kty == "RSA" and .use == "sig")' /tmp/jwks.json
+
+          PAYLOAD=$(printf '%s' "$TOKEN" | cut -d. -f2 | tr '_-' '/+' )
+          PAYLOAD="${PAYLOAD}$(printf '=%.0s' $(seq 1 $(( (4 - ${#PAYLOAD} % 4) % 4 ))))"
+          printf '%s' "$PAYLOAD" | base64 -d > /tmp/token-payload.json
+          echo "Observed customer JWT issuer/audience:"
+          jq '{iss, aud}' /tmp/token-payload.json
+          jq -e --arg iss 'http://identity-service:8080' '.iss == $iss' /tmp/token-payload.json
+          jq -e '(.aud | if type == "array" then index("fixforward-api") != null else . == "fixforward-api" end)' /tmp/token-payload.json
+
+          PROFILE_STATUS=$(curl --silent --show-error -o /tmp/profile.json -w '%{http_code}' \
+            -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/identity/customer/me")
+          test "$PROFILE_STATUS" = "200"
+          jq -e '.role != null and .role != "UNKNOWN"' /tmp/profile.json
+
+          NO_TOKEN_STATUS=$(curl --silent --show-error -o /tmp/no-token.json -w '%{http_code}' \
+            "$BASE/api/v1/identity/customer/me")
+          test "$NO_TOKEN_STATUS" = "401"
+
+          TAMPERED_TOKEN="${TOKEN}x"
+          TAMPERED_STATUS=$(curl --silent --show-error -o /tmp/tampered.json -w '%{http_code}' \
+            -H "Authorization: Bearer $TAMPERED_TOKEN" "$BASE/api/v1/identity/customer/me")
+          test "$TAMPERED_STATUS" = "401"
+
+          echo "J5.1 PASS: registration/login through Gateway, RS256 JWKS, issuer/audience, protected customer route, missing-token rejection and tampered-token rejection."
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml ps --all && docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml logs --no-color --tail=250
+
+      - name: Stop stack and remove ephemeral data
+        if: always()
+        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml down -v --remove-orphans
