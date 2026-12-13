@@ -1,67 +1,75 @@
 # FixForward local development
 
-This repository owns the shared local infrastructure and orchestration for FixForward.
+This repository owns local infrastructure and multi-service orchestration for FixForward. Docker Compose has staged profiles for infrastructure, core services, and the complete application.
 
-## Current scope (important)
+## Requirements
 
-The checked-in `docker-compose.yml` currently starts **dependencies only**: PostgreSQL 16 (`localhost:5432`), RabbitMQ 4 management (`localhost:5672`, UI `http://localhost:15672`), and Silo, an S3-compatible MinIO alternative (`localhost:9000`, console `http://localhost:9001`).
+- Windows 11 with Docker Desktop running Linux containers and WSL 2
+- Git and PowerShell 7 or later
+- A checkout of each FixForward service under ../fullstack-checkouts (change FIXFORWARD_SOURCE_ROOT in .env to use another location)
 
-It does **not yet start** the Spring Boot microservices, ML worker, or React frontend. Full application orchestration is being added incrementally; a healthy infrastructure stack is not a healthy complete FixForward deployment.
+The full profile builds images from clean source checkouts. It does not depend on prebuilt Maven target directories.
 
-## Prerequisites
-
-- Windows 11, Docker Desktop using the Linux container engine and WSL 2
-- Git
-- Java 21 and Maven (some current service Dockerfiles expect a locally packaged JAR)
-- Node.js LTS/npm and Python 3.12 for local development outside containers
-
-## First-time setup (PowerShell)
+## Start
 
 ```powershell
 Copy-Item .env.example .env
-# Edit .env and replace every change_me value with a local-only password.
-.\scripts\local.ps1 config
-.\scripts\local.ps1 up
-.\scripts\local.ps1 status
+# Optional: set OPENAI_API_KEY in .env before exercising AI-backed requests.
+.\scripts\local.ps1 config -Profile full
+.\scripts\local.ps1 up -Profile full
+.\scripts\local.ps1 status -Profile full
 ```
 
-The helper creates `.env` from the template if missing. Keep it private; never commit real API keys, signing secrets, passwords, or OAuth client secrets.
+The helper generates local-only OAuth client secrets and Identity RS256 signing keys if they are blank or still set to the example password. It never prints the generated values. The infrastructure passwords remain those you set in .env so an existing local database volume is not silently locked out. Keep .env private and never reuse these credentials in a deployed environment.
 
-## Infrastructure endpoints
+The full profile starts PostgreSQL with a separate database for each service, RabbitMQ, Silo object storage, a configured document bucket, Identity, Gateway, Product, Provider, Repair Request, Matching, AI, Document, Quotation, Booking/Job, Notification, Lifecycle, and the customer frontend. Compose waits for each service's health check before marking startup successful. Published ports bind to loopback.
 
-| Component | Local endpoint | Credentials |
-|---|---|---|
-| PostgreSQL | `localhost:5432` | Values in `.env` |
-| RabbitMQ AMQP | `localhost:5672` | Values in `.env` |
-| RabbitMQ management | `http://localhost:15672` | Values in `.env` |
-| S3-compatible API | `http://localhost:9000` | Values in `.env` |
-| Object storage console | `http://localhost:9001` | Values in `.env` |
+The core profile starts the customer/provider foundation (Identity, Gateway, Product, Provider, Repair Request, and Matching) with PostgreSQL and RabbitMQ. It omits AI and Document workflows. The default infra profile runs PostgreSQL, RabbitMQ, and Silo only.
 
-Compose creates the initial database named by `POSTGRES_DB`. Each microservice must use its own database/schema boundary as defined by its configuration and migrations. Do not point multiple services at a shared application schema.
+## Local endpoints
 
-## Commands
+| Service | URL |
+|---|---|
+| Customer frontend | http://localhost:8089 |
+| API Gateway | http://localhost:8086 |
+| Identity | http://localhost:8080 |
+| Repair Request | http://localhost:8081 |
+| Product | http://localhost:8082 |
+| Provider | http://localhost:8083 |
+| AI | http://localhost:8084 |
+| Quotation | http://localhost:8085 |
+| Matching | http://localhost:8186 |
+| Lifecycle | http://localhost:8087 |
+| Booking/Job | http://localhost:8187 |
+| Notification | http://localhost:8188 |
+| Document | http://localhost:8189 |
+| PostgreSQL | localhost:5432 |
+| RabbitMQ AMQP / management | localhost:5672 / http://localhost:15672 |
+| Silo S3 API / console | http://localhost:9000 / http://localhost:9001 |
+
+The frontend points to the Gateway. The Gateway routes to service names on the Compose network. Internal JWT issuer and JWKS URLs use Identity's Compose network address. Document Service uses the local Silo bucket provisioned by the one-shot minio-bucket-init service.
+
+## Manage the stack
 
 ```powershell
-.\scripts\local.ps1 config   # validate rendered Compose configuration
-.\scripts\local.ps1 up       # start dependency containers
-.\scripts\local.ps1 status   # show container state
-.\scripts\local.ps1 logs     # follow dependency logs
-.\scripts\local.ps1 down     # stop containers; retain named volumes
-.\scripts\local.ps1 reset    # destructive: stop and remove Compose volumes
+.\scripts\local.ps1 config -Profile infra
+.\scripts\local.ps1 up -Profile infra
+.\scripts\local.ps1 up -Profile core
+.\scripts\local.ps1 up -Profile full
+.\scripts\local.ps1 status -Profile full
+.\scripts\local.ps1 logs -Profile full
+.\scripts\local.ps1 down -Profile full
 ```
 
-## Application configuration still required
+Use the reset action only when you intend to delete PostgreSQL, RabbitMQ, and object-storage data:
 
-Each service needs verified local configuration, its own database, migrations, and service URL. OAuth2 issuer/JWT settings must agree between Identity, Gateway, and resource servers. AI requires a locally supplied provider API key when using a hosted model. Notification acceptance requires a local SMTP test sink or configured transport. Document storage needs a bucket and matching S3 endpoint/credentials.
+```powershell
+.\scripts\local.ps1 reset -Profile full
+```
 
-## Full-stack readiness checklist
+## Configuration and acceptance limits
 
-- [ ] Audit service ports, environment variable names, health endpoints, and dependencies against each service's actual configuration.
-- [ ] Make every application Dockerfile build from a clean checkout (some existing Dockerfiles currently expect `target/*.jar` to exist first).
-- [ ] Add staged Compose profiles for dependencies, core services, and the complete app.
-- [ ] Provision separate service databases and an object-storage bucket.
-- [ ] Add Windows startup/status/log/shutdown helpers for the application stack.
-- [ ] Add repeatable test data for customer, provider, technician, and administrator roles.
-- [ ] Verify MATCHED and NO_ELIGIBLE_PROVIDERS, quotation-to-booking-to-notification, and the complete customer/provider journey.
+The full profile can start without a hosted AI key, but calls to models that require OpenAI must have OPENAI_API_KEY set. Local email delivery is disabled. OAuth machine clients and signing keys are generated for development only.
 
-A successful dependency startup is only the first milestone; it is not evidence that end-to-end acceptance has passed.
+A healthy Compose stack is not proof that the complete journey passed. Customer/provider records and technicians still need to be seeded, and MATCHED / NO_ELIGIBLE_PROVIDERS, document extraction, quotation acceptance, booking creation, notification delivery, authorization isolation, and passport/lifecycle behavior must be exercised with real service responses. The dedicated complaints/disputes Case Management API is not part of the current service set. Track the remaining deployed journey in [infrastructure issue #7](https://github.com/FixForward/fixforward-infrastructure/issues/7), local journey and seeding acceptance in [issue #8](https://github.com/FixForward/fixforward-infrastructure/issues/8), and the missing Case Management API in [issue #10](https://github.com/FixForward/fixforward-infrastructure/issues/10).
+
