@@ -4,6 +4,7 @@ x-app-env: &app-env
   SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
   JWT_ISSUER: ${JWT_ISSUER:-http://identity-service:8080}
   JWT_AUDIENCE: ${JWT_AUDIENCE:-fixforward-api}
+  JWT_SECRET: ${FIXFORWARD_JWT_SECRET}
   JWT_JWKS_URI: http://identity-service:8080/oauth2/jwks
   IDENTITY_ISSUER: ${JWT_ISSUER:-http://identity-service:8080}
   IDENTITY_JWKS_URI: http://identity-service:8080/oauth2/jwks
