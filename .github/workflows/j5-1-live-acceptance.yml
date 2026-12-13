@@ -45,34 +45,6 @@ jobs:
           ref: main
           path: fullstack-checkouts/fixforward-api-gateway
 
-      - name: Checkout Product
-        uses: actions/checkout@v4
-        with:
-          repository: FixForward/fixforward-product-service
-          ref: main
-          path: fullstack-checkouts/fixforward-product-service
-
-      - name: Checkout Provider
-        uses: actions/checkout@v4
-        with:
-          repository: FixForward/fixforward-provider-service
-          ref: main
-          path: fullstack-checkouts/fixforward-provider-service
-
-      - name: Checkout Repair Request
-        uses: actions/checkout@v4
-        with:
-          repository: FixForward/fixforward-repair-request-service
-          ref: main
-          path: fullstack-checkouts/fixforward-repair-request-service
-
-      - name: Checkout Matching
-        uses: actions/checkout@v4
-        with:
-          repository: FixForward/fixforward-matching-service
-          ref: main
-          path: fullstack-checkouts/fixforward-matching-service
-
       - name: Create isolated local-only credentials
         shell: bash
         run: |
@@ -131,10 +103,10 @@ jobs:
           EOF
 
       - name: Validate Compose configuration
-        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile core config --quiet
+        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml config --quiet
 
       - name: Build and start live core stack
-        run: docker compose --env-file .env --parallel 1 -f docker-compose.yml -f docker-compose.full.yml --profile core up -d --build --wait --wait-timeout 900
+        run: docker compose --env-file .env --parallel 1 -f docker-compose.yml -f docker-compose.full.yml up -d --build --wait --wait-timeout 900 identity-service api-gateway
 
       - name: Verify Identity and Gateway health
         shell: bash
@@ -191,8 +163,8 @@ jobs:
 
       - name: Collect diagnostics on failure
         if: failure()
-        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile core ps --all && docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile core logs --no-color --tail=250
+        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml ps --all && docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml logs --no-color --tail=250
 
       - name: Stop stack and remove ephemeral data
         if: always()
-        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile core down -v --remove-orphans
+        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml down -v --remove-orphans
