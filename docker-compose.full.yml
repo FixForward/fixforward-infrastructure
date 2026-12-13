@@ -39,7 +39,7 @@ services:
 
   identity-service:
     profiles: [core, full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-identity-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-identity-service"}
     ports: ["127.0.0.1:${IDENTITY_PORT:-8080}:8080"]
     environment:
       <<: *app-env
@@ -80,7 +80,7 @@ services:
 
   product-service:
     profiles: [core, full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-product-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-product-service"}
     ports: ["127.0.0.1:${PRODUCT_PORT:-8082}:8082"]
     environment:
       <<: *app-env
@@ -99,7 +99,7 @@ services:
 
   provider-service:
     profiles: [core, full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-provider-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-provider-service"}
     ports: ["127.0.0.1:${PROVIDER_PORT:-8083}:8080"]
     environment:
       <<: *app-env
@@ -119,7 +119,7 @@ services:
 
   repair-request-service:
     profiles: [core, full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-repair-request-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-repair-request-service"}
     ports: ["127.0.0.1:${REPAIR_REQUEST_PORT:-8081}:8080"]
     environment:
       <<: *app-env
@@ -144,7 +144,7 @@ services:
 
   matching-service:
     profiles: [core, full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-matching-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-matching-service"}
     ports: ["127.0.0.1:${MATCHING_PORT:-8186}:8080"]
     environment:
       <<: *app-env
@@ -176,7 +176,7 @@ services:
 
   api-gateway:
     profiles: [core, full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-api-gateway"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-api-gateway"}
     ports: ["127.0.0.1:${GATEWAY_PORT:-8086}:8086"]
     environment:
       <<: *app-env
@@ -205,7 +205,7 @@ services:
 
   ai-service:
     profiles: [full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-ai-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-ai-service"}
     ports: ["127.0.0.1:${AI_PORT:-8084}:8084"]
     environment:
       <<: *app-env
@@ -231,7 +231,7 @@ services:
 
   document-service:
     profiles: [full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-document-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-document-service"}
     ports: ["127.0.0.1:${DOCUMENT_PORT:-8189}:8089"]
     environment:
       <<: *app-env
@@ -279,7 +279,7 @@ services:
 
   quotation-service:
     profiles: [full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-quotation-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-quotation-service"}
     ports: ["127.0.0.1:${QUOTATION_PORT:-8085}:8085"]
     environment:
       <<: *app-env
@@ -312,7 +312,7 @@ services:
 
   booking-service:
     profiles: [full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-booking-job-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-booking-job-service"}
     ports: ["127.0.0.1:${BOOKING_PORT:-8187}:8086"]
     environment:
       <<: *app-env
@@ -341,7 +341,7 @@ services:
 
   notification-service:
     profiles: [full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-notification-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-notification-service"}
     ports: ["127.0.0.1:${NOTIFICATION_PORT:-8188}:8080"]
     environment:
       <<: *app-env
@@ -371,7 +371,7 @@ services:
 
   lifecycle-service:
     profiles: [full]
-    build: {context: "${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-lifecycle-service"}
+    build: {context: "${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-lifecycle-service"}
     ports: ["127.0.0.1:${LIFECYCLE_PORT:-8087}:8087"]
     environment:
       <<: *app-env
@@ -394,11 +394,10 @@ services:
   frontend:
     profiles: [full]
     build:
-      context: ${FIXFORWARD_SOURCE_ROOT:-../fullstack-checkouts}/fixforward-frontend
+      context: ${FIXFORWARD_SOURCE_ROOT:-./fullstack-checkouts}/fixforward-frontend
       args:
         VITE_API_BASE_URL: http://localhost:${GATEWAY_PORT:-8086}
     ports: ["127.0.0.1:${FRONTEND_PORT:-8089}:80"]
     depends_on:
       api-gateway: {condition: service_healthy}
-
 
