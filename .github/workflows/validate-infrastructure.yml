@@ -148,6 +148,8 @@ jobs:
         run: |
           docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full ps --all || true
           docker inspect --format 'identity health: {{json .State.Health}}' fixforward-identity-service-1 || true
+          docker inspect --format 'provider health: {{json .State.Health}}' fixforward-provider-service-1 || true
+          docker exec fixforward-provider-service-1 curl --silent --show-error --write-out ' provider actuator HTTP %{http_code}' http://localhost:8080/actuator/health || true
           docker exec fixforward-identity-service-1 curl --silent --show-error --output /dev/null --write-out 'identity actuator HTTP %{http_code} ' http://localhost:8080/actuator/health || true
           docker exec fixforward-identity-service-1 curl --silent --show-error --output /dev/null --write-out 'identity application health HTTP %{http_code} ' http://localhost:8080/api/v1/identity/health || true
           docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full logs --no-color --tail=200 || true
