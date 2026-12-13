@@ -2,23 +2,154 @@ name: Validate Infrastructure
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
-  validate:
-    name: Validate Docker Compose
+  full-stack:
+    name: Compose profile and runtime acceptance
     runs-on: ubuntu-latest
-
+    timeout-minutes: 60
     steps:
-      - name: Checkout repository
+      - name: Checkout infrastructure
         uses: actions/checkout@v4
 
-      - name: Prepare placeholder-only local environment
-        run: cp .env.example .env
+      - name: Checkout Identity Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-identity-service
+          ref: codex/document-ai-oauth-client
+          path: fullstack-checkouts/fixforward-identity-service
 
-      - name: Validate Docker Compose configuration
-        run: docker compose config --quiet
+      - name: Checkout API Gateway
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-api-gateway
+          ref: codex/full-stack-readiness
+          path: fullstack-checkouts/fixforward-api-gateway
+
+      - name: Checkout Product Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-product-service
+          ref: codex/full-stack-clean-build
+          path: fullstack-checkouts/fixforward-product-service
+
+      - name: Checkout Provider Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-provider-service
+          ref: codex/requested-appointment-slot
+          path: fullstack-checkouts/fixforward-provider-service
+
+      - name: Checkout Repair Request Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-repair-request-service
+          ref: codex/requested-appointment-slot
+          path: fullstack-checkouts/fixforward-repair-request-service
+
+      - name: Checkout Matching Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-matching-service
+          ref: codex/requested-appointment-slot
+          path: fullstack-checkouts/fixforward-matching-service
+
+      - name: Checkout AI Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-ai-service
+          ref: codex/document-ai-oauth
+          path: fullstack-checkouts/fixforward-ai-service
+
+      - name: Checkout Document Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-document-service
+          ref: codex/document-ai-oauth
+          path: fullstack-checkouts/fixforward-document-service
+
+      - name: Checkout Quotation Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-quotation-service
+          ref: codex/full-stack-clean-build
+          path: fullstack-checkouts/fixforward-quotation-service
+
+      - name: Checkout Booking and Job Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-booking-job-service
+          ref: codex/full-stack-clean-build
+          path: fullstack-checkouts/fixforward-booking-job-service
+
+      - name: Checkout Notification Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-notification-service
+          ref: main
+          path: fullstack-checkouts/fixforward-notification-service
+
+      - name: Checkout Lifecycle Service
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-lifecycle-service
+          ref: codex/full-stack-clean-build
+          path: fullstack-checkouts/fixforward-lifecycle-service
+
+      - name: Checkout Frontend
+        uses: actions/checkout@v4
+        with:
+          repository: FixForward/fixforward-frontend
+          ref: codex/requested-appointment-slot
+          path: fullstack-checkouts/fixforward-frontend
+
+      - name: Prepare ephemeral test credentials
+        shell: bash
+        run: |
+          cp .env.example .env
+          chmod 600 .env
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$RUNNER_TEMP/identity-private.pem"
+          private_key="$(openssl pkcs8 -topk8 -nocrypt -in "$RUNNER_TEMP/identity-private.pem" -outform DER | base64 -w0)"
+          public_key="$(openssl pkey -in "$RUNNER_TEMP/identity-private.pem" -pubout -outform DER | base64 -w0)"
+          {
+            echo "OAUTH2_RSA_PRIVATE_KEY_BASE64=$private_key"
+            echo "OAUTH2_RSA_PUBLIC_KEY_BASE64=$public_key"
+            echo "MATCHING_OAUTH2_CLIENT_SECRET=ci-$GITHUB_RUN_ID-matching"
+            echo "DOCUMENT_OAUTH2_CLIENT_SECRET=ci-$GITHUB_RUN_ID-document"
+            echo "QUOTATION_OAUTH2_CLIENT_SECRET=ci-$GITHUB_RUN_ID-quotation"
+            echo "BOOKING_OAUTH2_CLIENT_SECRET=ci-$GITHUB_RUN_ID-booking"
+            echo "NOTIFICATION_OAUTH2_CLIENT_SECRET=ci-$GITHUB_RUN_ID-notification"
+          } >> .env
+
+      - name: Validate infra, core, and full Compose profiles
+        run: |
+          docker compose --env-file .env -f docker-compose.yml config --quiet
+          docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile core config --quiet
+          docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full config --quiet
+
+      - name: Build and start the complete application stack
+        run: >-
+          docker compose --parallel 1 --env-file .env
+          -f docker-compose.yml -f docker-compose.full.yml --profile full
+          up --build --detach --wait --wait-timeout 900
+
+      - name: Verify frontend and Gateway endpoints
+        run: |
+          curl --fail --silent --show-error --retry 12 --retry-delay 5 http://127.0.0.1:8086/actuator/health/readiness
+          curl --fail --silent --show-error --retry 12 --retry-delay 5 http://127.0.0.1:8089/health
+          docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full ps
+
+      - name: Collect full-stack diagnostics
+        if: failure()
+        run: |
+          docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full ps --all || true
+          docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full logs --no-color --tail=200 || true
+
+      - name: Stop full-stack containers and remove ephemeral data
+        if: always()
+        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full down --volumes --remove-orphans
+
+
