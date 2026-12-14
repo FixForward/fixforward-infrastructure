@@ -326,6 +326,7 @@ services:
       QUOTATION_SERVICE_URL: http://quotation-service:8085
       REPAIR_REQUEST_SERVICE_URL: http://repair-request-service:8080
       PRODUCT_SERVICE_URL: http://product-service:8082
+      PRODUCT_PASSPORT_CONSUMER_ENABLED: "true"
     depends_on:
       postgres: {condition: service_healthy}
       postgres-bootstrap: {condition: service_completed_successfully}
