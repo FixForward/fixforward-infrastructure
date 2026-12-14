@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-identity-service
-          ref: codex/document-ai-oauth-client
+          ref: main
           path: fullstack-checkouts/fixforward-identity-service
 
       - name: Checkout API Gateway
@@ -158,5 +158,11 @@ jobs:
 
       - name: Stop full-stack containers and remove ephemeral data
         if: always()
-        run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full down --volumes --remove-orphans
+        shell: bash
+        run: |
+          if [ -f .env ]; then
+            docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full down --volumes --remove-orphans
+          else
+            echo "Skipping Compose cleanup because .env was not created."
+          fi
 
