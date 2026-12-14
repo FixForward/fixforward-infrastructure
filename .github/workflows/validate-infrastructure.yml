@@ -81,8 +81,8 @@ jobs:
       - name: Checkout Booking and Job Service
         uses: actions/checkout@v4
         with:
-          repository: FixForward/fixforward-booking-job-service
-          ref: codex/full-stack-clean-build
+          repository: kashyapking7540-art/r6-fixforward-booking-job-service
+          ref: fix/repair-completion-listener-injection
           path: fullstack-checkouts/fixforward-booking-job-service
 
       - name: Checkout Notification Service
