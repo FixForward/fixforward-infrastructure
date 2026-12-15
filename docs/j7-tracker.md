@@ -13,7 +13,7 @@ This tracker records evidence gathered on 2026-12-15. A task is marked **Complet
 | fixforward-frontend | `d901d79582d2a92ac8ae0e534594f197c9360123` | Frontend test files present; runtime E2E not yet evidenced |
 | fixforward-identity-service | `832b2a9a843b82178c48cef60a334f7ec00d7635` | Workflow configuration present; current local test execution not evidenced |
 | fixforward-infrastructure | `adb2e4c419901472b4b69824c15787de93a0a9e9` | Compose validation and Lifecycle provisioning verified locally |
-| fixforward-lifecycle-service | `1877b05cefe8e13f180784dde78920772158e33a` | No test files found in default-branch audit checkout |
+| fixforward-lifecycle-service | `1877b05cefe8e13f180784dde78920772158e33a` | Eight Java test files, including auth, persistence, service and API tests; current execution blocked by host memory |
 | fixforward-matching-service | `95b3b32719abc865df260419636a0983411d608c` | Limited Java test surface; Docker/workflow configuration present |
 | fixforward-ml-anomaly-worker | `bdd21bd4e55cc3107af97221e70744f4be36b09e` | Python tests present; CI/runtime evidence not yet collected |
 | fixforward-notification-service | `135cdb1e8f3b97b1a9ac3fd12362cb5ff2390145` | Limited Java test surface; Docker/workflow configuration present |
@@ -57,7 +57,7 @@ This tracker records evidence gathered on 2026-12-15. A task is marked **Complet
 | P16-J7.12 | Quotation calculations/acceptance | In progress | Quotation calculation/API/RabbitMQ tests observed; journey pending |
 | P16-J7.13 | Provider matching | In progress | Matching/provider services present; seeded eligibility journey pending |
 | P16-J7.14 | Booking/repair completion | In progress | Booking completion and passport listener tests observed; full journey pending |
-| P16-J7.15 | Lifecycle assessments | Blocked | Compose defect fixed; lifecycle repository has no default-branch test files and runtime health was not finally confirmed |
+| P16-J7.15 | Lifecycle assessments | In progress | Eight Lifecycle tests and CI workflow observed; Compose defect fixed, but current execution and final runtime health confirmation are blocked by host memory/Docker API instability |
 | P16-J7.16 | API rate limiting | In progress | Gateway rate-limit implementation/tests observed; load verification pending |
 | P16-J7.17 | Prompt-injection defenses | In progress | AI prompt/validation tests observed; adversarial test suite pending |
 | P16-J7.18 | AI tool permissions | In progress | AI security/tool tests observed; cross-tenant runtime verification pending |
