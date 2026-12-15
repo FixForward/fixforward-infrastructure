@@ -72,6 +72,7 @@ This tracker records evidence gathered on 2026-12-15. A task is marked **Complet
 
 - `docker-compose.full.yml` now provisions `lifecycle_db` idempotently.
 - Lifecycle receives `jdbc:postgresql://postgres:5432/lifecycle_db`.
+- Lifecycle explicitly selects `org.postgresql.Driver` for the PostgreSQL URL.
 - Lifecycle waits for healthy PostgreSQL and successful bootstrap.
 - Full Compose config validation passed.
 - Bootstrap completed with `Service databases are ready.`

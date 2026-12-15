@@ -380,6 +380,7 @@ services:
       <<: *app-env
       SERVER_PORT: 8087
       DB_URL: jdbc:postgresql://postgres:5432/lifecycle_db
+      DB_DRIVER: org.postgresql.Driver
       PRODUCT_SERVICE_URL: http://product-service:8082
       AI_SERVICE_URL: http://ai-service:8084
       QUOTATION_SERVICE_URL: http://quotation-service:8085
