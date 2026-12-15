@@ -45,7 +45,7 @@ This tracker records evidence gathered on 2026-12-15. A task is marked **Complet
 |---|---|---|---|
 | P16-J7.1 | Java unit tests | In progress | Tests are present in several services; controlled current runs pending |
 | P16-J7.2 | Python unit tests | Tests passed | `fixforward-ml-anomaly-worker`: `python -m pip install -e ".[test]` then `python -m pytest --cov=fixforward_ml --cov-report=term-missing` — 35 passed, 1 skipped, 81% total coverage on audit checkout `bdd21bd4e55cc3107af97221e70744f4be36b09e` |
-| P16-J7.3 | Frontend component tests | In progress | Frontend test files present; current run pending |
+| P16-J7.3 | Frontend component tests | CI passed | Draft [frontend PR #12](https://github.com/FixForward/fixforward-frontend/pull/12), head `513769593ed681c82b6d3cc42006090b87ab69b0`: 29 unit tests passed, build and lint passed; exact CI [run #214](https://github.com/FixForward/fixforward-frontend/actions/runs/49532247818) passed |
 | P16-J7.4 | Testcontainers integration tests | In progress | Multiple integration tests observed; complete service matrix pending |
 | P16-J7.5 | API contract tests | Blocked | No organization-wide current contract run evidenced |
 | P16-J7.6 | Registration/authentication | Blocked | Requires seeded runtime E2E |
@@ -64,7 +64,7 @@ This tracker records evidence gathered on 2026-12-15. A task is marked **Complet
 | P16-J7.19 | Audit logging | Blocked | Organization-wide audit-log evidence not yet established |
 | P16-J7.20 | Customer data isolation | Blocked | Requires multi-user seeded E2E |
 | P16-J7.21 | Migration reliability | In progress | Partial Flyway evidence; all-service clean/upgrade matrix pending |
-| P16-J7.22 | Dependency/vulnerability scans | Blocked | No current scan result available; local gitleaks/trivy binaries absent |
+| P16-J7.22 | Dependency/vulnerability scans | In progress | Tracked-file credential-pattern scan returned zero matches across 15 repositories; frontend `npm audit` initially found 2 critical/1 moderate Vitest advisories, remediated in draft PR #12 with post-fix audit clean; Java/Python dependency matrix remains pending |
 | P16-J7.23 | Load/performance testing | Blocked | No measured run; do not invent latency/throughput results |
 | P16-J7.24 | Critical defect fixes | Blocked | Dependent on completion of CI/security/runtime matrix |
 
@@ -92,3 +92,9 @@ This tracker records evidence gathered on 2026-12-15. A task is marked **Complet
 3. No seeded test identities, products, providers, technicians, documents and journey fixtures are available in this workspace.
 4. External AI credentials and live notification/provider integrations are not available for end-to-end verification.
 5. Human review/merge remains intentionally excluded.
+
+## Additional security verification
+
+- Frontend browser E2E after dependency upgrade: 7 passed.
+- Frontend dependency audit after Vitest 5.1.2 upgrade: 0 vulnerabilities.
+- Tracked-file secret-pattern scan across all 15 audit checkouts: 0 matches; this is not a substitute for a full Gitleaks history scan.
