@@ -79,7 +79,7 @@ This tracker records evidence gathered on 2026-12-15. A task is marked **Complet
 
 ## CI and PR evidence
 
-- No new PR has been created from this working tree yet.
+- Draft PR [#15](https://github.com/FixForward/fixforward-infrastructure/pull/15) contains the infrastructure Compose fix and this tracker; head SHA is `a96264032dba5a9bf4bcca8528dc37e8f61a0f15`.
 - Existing infrastructure PR #13 is already merged and is included in `main`.
 - No open FixForward PR specifically matching `J7` or Lifecycle was found in the organization search.
 - Current exact-commit CI evidence: infrastructure `adb2e4c419901472b4b69824c15787de93a0a9e9` has successful run [#42](https://github.com/FixForward/fixforward-infrastructure/actions/runs/49255116646); AI `ca85d1e541f2d4a86ed6c936e2f9dada9fe67880` and Booking `b5c0db07699dc6531bb104471070e0b7b718c7eb` also have successful push runs, but their run URLs were not returned by the connector and are not marked CI-passed here.
