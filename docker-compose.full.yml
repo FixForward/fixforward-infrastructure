@@ -30,7 +30,7 @@ services:
     entrypoint: [bash, -ec]
     command:
       - |
-        for database in fixforward_identity_db fixforward_product_db provider_db repair_request_db matching_db fixforward_ai_db fixforward_document_db fixforward_quotation_db booking_job_db notification_db; do
+        for database in fixforward_identity_db fixforward_product_db provider_db repair_request_db matching_db fixforward_ai_db fixforward_document_db fixforward_quotation_db booking_job_db notification_db lifecycle_db; do
           if ! psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$$database'" | grep -q 1; then
             createdb --owner="$$APP_DB_USERNAME" "$$database"
           fi
@@ -379,10 +379,14 @@ services:
     environment:
       <<: *app-env
       SERVER_PORT: 8087
+      DB_URL: jdbc:postgresql://postgres:5432/lifecycle_db
+      DB_DRIVER: org.postgresql.Driver
       PRODUCT_SERVICE_URL: http://product-service:8082
       AI_SERVICE_URL: http://ai-service:8084
       QUOTATION_SERVICE_URL: http://quotation-service:8085
     depends_on:
+      postgres: {condition: service_healthy}
+      postgres-bootstrap: {condition: service_completed_successfully}
       identity-service: {condition: service_healthy}
       product-service: {condition: service_healthy}
       ai-service: {condition: service_healthy}
