@@ -1,0 +1,35 @@
+services:
+  ai-mock:
+    build: {context: ./docker/j7-ai-mock}
+    environment:
+      MOCK_AI_MODE: ${MOCK_AI_MODE:-success}
+    healthcheck:
+      test: [CMD, wget, --spider, --quiet, http://127.0.0.1:8080/health]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ai-service:
+    environment:
+      OPENAI_API_KEY: j7-deterministic-mock
+      OPENAI_BASE_URL: http://ai-mock:8080
+    depends_on:
+      ai-mock: {condition: service_healthy}
+
+  postgres:
+    container_name: j7-test-postgres
+    volumes:
+      - j7_test_postgres_data:/var/lib/postgresql/data
+  rabbitmq:
+    container_name: j7-test-rabbitmq
+    volumes:
+      - j7_test_rabbitmq_data:/var/lib/rabbitmq
+  minio:
+    container_name: j7-test-minio
+    volumes:
+      - j7_test_minio_data:/data
+
+volumes:
+  j7_test_postgres_data:
+  j7_test_rabbitmq_data:
+  j7_test_minio_data:
