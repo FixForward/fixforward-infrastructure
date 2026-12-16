@@ -12,6 +12,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: Verify runner memory before full-stack testing
+        shell: bash
+        run: |
+          set -euo pipefail
+          total_kib=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
+          available_kib=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
+          total_gib=$(awk -v kib="$total_kib" 'BEGIN {printf "%.2f", kib/1024/1024}')
+          available_gib=$(awk -v kib="$available_kib" 'BEGIN {printf "%.2f", kib/1024/1024}')
+          echo "Runner memory: total=${total_gib} GiB, available=${available_gib} GiB"
+          test "$total_kib" -ge 14680064 || {
+            echo "Full-stack testing requires a runner with at least 14 GiB RAM."
+            exit 1
+          }
+
       - name: Checkout infrastructure
         uses: actions/checkout@v4
 
