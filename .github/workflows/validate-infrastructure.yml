@@ -75,7 +75,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-ai-service
-          ref: codex/document-ai-oauth
+          ref: main
           path: fullstack-checkouts/fixforward-ai-service
 
       - name: Checkout Document Service
