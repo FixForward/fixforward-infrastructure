@@ -146,10 +146,21 @@ jobs:
           docker compose --env-file .env -f docker-compose.yml -f docker-compose.full.yml --profile full config --quiet
 
       - name: Build and start the complete application stack
-        run: >-
-          docker compose --parallel 1 --env-file .env
-          -f docker-compose.yml -f docker-compose.full.yml --profile full
-          up --build --detach --wait --wait-timeout 900
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if docker compose --parallel 1 --env-file .env \
+              -f docker-compose.yml -f docker-compose.full.yml --profile full \
+              up --build --detach --wait --wait-timeout 900; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Full-stack build failed on attempt $attempt; retrying for transient registry/mirror errors."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Verify frontend and Gateway endpoints
         run: |
