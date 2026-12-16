@@ -120,6 +120,9 @@ jobs:
           ref: codex/requested-appointment-slot
           path: fullstack-checkouts/fixforward-frontend
 
+      - name: Reset inherited Docker Hub credentials
+        run: docker logout || true
+
       - name: Prepare ephemeral test credentials
         shell: bash
         run: |
