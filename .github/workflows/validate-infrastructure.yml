@@ -40,35 +40,35 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-api-gateway
-          ref: codex/full-stack-readiness
+          ref: main
           path: fullstack-checkouts/fixforward-api-gateway
 
       - name: Checkout Product Service
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-product-service
-          ref: codex/full-stack-clean-build
+          ref: main
           path: fullstack-checkouts/fixforward-product-service
 
       - name: Checkout Provider Service
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-provider-service
-          ref: codex/requested-appointment-slot
+          ref: main
           path: fullstack-checkouts/fixforward-provider-service
 
       - name: Checkout Repair Request Service
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-repair-request-service
-          ref: codex/requested-appointment-slot
+          ref: main
           path: fullstack-checkouts/fixforward-repair-request-service
 
       - name: Checkout Matching Service
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-matching-service
-          ref: codex/requested-appointment-slot
+          ref: main
           path: fullstack-checkouts/fixforward-matching-service
 
       - name: Checkout AI Service
@@ -82,21 +82,21 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-document-service
-          ref: codex/document-ai-oauth
+          ref: main
           path: fullstack-checkouts/fixforward-document-service
 
       - name: Checkout Quotation Service
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-quotation-service
-          ref: codex/full-stack-clean-build
+          ref: main
           path: fullstack-checkouts/fixforward-quotation-service
 
       - name: Checkout Booking and Job Service
         uses: actions/checkout@v4
         with:
-          repository: kashyapking7540-art/r6-fixforward-booking-job-service
-          ref: fix/repair-completion-listener-injection
+          repository: FixForward/fixforward-booking-job-service
+          ref: main
           path: fullstack-checkouts/fixforward-booking-job-service
 
       - name: Checkout Notification Service
@@ -110,14 +110,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-lifecycle-service
-          ref: codex/full-stack-clean-build
+          ref: main
           path: fullstack-checkouts/fixforward-lifecycle-service
 
       - name: Checkout Frontend
         uses: actions/checkout@v4
         with:
           repository: FixForward/fixforward-frontend
-          ref: codex/requested-appointment-slot
+          ref: main
           path: fullstack-checkouts/fixforward-frontend
 
       - name: Reset inherited Docker Hub credentials
