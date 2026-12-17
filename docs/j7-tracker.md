@@ -101,3 +101,31 @@ This tracker records evidence gathered on 2026-12-15. A task is marked **Complet
 - Frontend browser E2E after dependency upgrade: 7 passed.
 - Frontend dependency audit after Vitest 5.1.2 upgrade: 0 vulnerabilities.
 - Tracked-file secret-pattern scan across all 15 audit checkouts: 0 matches; this is not a substitute for a full Gitleaks history scan.
+
+
+## Evidence addendum — 2026-12-17
+
+This addendum supplements the 2026-12-15 audit above; it does not retroactively mark unrelated roadmap items complete.
+
+### Verified changes since the audit
+
+- Infrastructure PR [#18](https://github.com/FixForward/fixforward-infrastructure/pull/18) and PR [#19](https://github.com/FixForward/fixforward-infrastructure/pull/19) are merged. PR #19 updates the full-stack validation workflow to check out canonical service `main` branches rather than stale feature refs. Infrastructure validation run [#63](https://github.com/FixForward/fixforward-infrastructure/actions/runs/49939183418) passed; post-merge run [#64](https://github.com/FixForward/fixforward-infrastructure/actions/runs/49940278270) was verified successful.
+- AI Service security PRs [#41](https://github.com/FixForward/fixforward-ai-service/pull/41), [#42](https://github.com/FixForward/fixforward-ai-service/pull/42), [#43](https://github.com/FixForward/fixforward-ai-service/pull/43), [#44](https://github.com/FixForward/fixforward-ai-service/pull/44), [#45](https://github.com/FixForward/fixforward-ai-service/pull/45), and [#46](https://github.com/FixForward/fixforward-ai-service/pull/46) are merged with passing PR CI. They add untrusted-context boundaries to RAG, repair progress, maintenance, product passport, lifecycle, quotation, and contextual chat prompt paths; PR #45 also adds database-enforced prompt-version immutability.
+- Booking/Notification PR [#29](https://github.com/FixForward/fixforward-booking-job-service/pull/29) is merged at `27e4b05318db05d3bbd343b9ff3c754f6811bc50`. It makes the existing Docker cross-service E2E run on `main` pushes and builds Notification Service from canonical `main` rather than a stale feature ref. PR CI run [#66](https://github.com/FixForward/fixforward-booking-job-service/actions/runs/49941941020) passed: both service images built, isolated PostgreSQL/RabbitMQ started, Notification consumer became ready, and the Booking status event produced exactly one in-app notification for each customer, provider, and technician recipient.
+- Booking post-merge runs [#67](https://github.com/FixForward/fixforward-booking-job-service/actions/runs/49942889500) (cross-service E2E) and [#200](https://github.com/FixForward/fixforward-booking-job-service/actions/runs/49942889453) (service CI) were still in progress at the time this addendum was prepared; do not record post-merge success until their conclusions are checked.
+
+### Updated interpretation of J7 acceptance
+
+| Requirement | Updated status | Evidence / remaining gap |
+|---|---|---|
+| J-J7.1 Customer full workflow | Blocked | Infrastructure stack readiness and individual frontend/service tests exist; complete seeded customer journey remains unverified. |
+| J-J7.2 Provider and technician workflows | In progress | Provider live-data/Identity acceptance tests exist; complete seeded provider-to-job journey remains unverified. |
+| J-J7.3 Cross-service authorization | In progress | Service-level OAuth2/JWT tests and provider Identity acceptance exist; full cross-service authorization matrix remains pending. |
+| J-J7.5 AI failure/retry | In progress | AI retry tests and prompt-boundary security changes merged; full-stack outage/recovery acceptance remains pending. |
+| J-J7.6 RabbitMQ duplicate handling | In progress | Service-level inbox/outbox/idempotency coverage exists; cross-service duplicate-delivery acceptance remains pending. |
+| P16-J7.14 Booking/repair completion | In progress | Booking → Notification status-event delivery and three-recipient notification fan-out passed in E2E run #66; full repair completion → Product Passport/Lifecycle chain remains unverified. |
+| P16-J7.17 Prompt-injection defenses | In progress | AI PRs #41–46 merged with CI; comprehensive adversarial runtime evaluation and tool-permission/tenant isolation tests remain pending. |
+
+### Acceptance boundary
+
+The infrastructure workflow validates Compose configuration, builds/starts the stack, and checks Frontend/Gateway readiness; it is not a seeded end-to-end customer/provider acceptance test. Booking/Notification E2E run #66 proves the status-event notification fan-out only. J7 remains incomplete until the customer and provider journeys in the Joint Tasks plan are executed against deterministic seeded test data and all remaining security, migration, vulnerability, performance, and defect checks are evidenced.
