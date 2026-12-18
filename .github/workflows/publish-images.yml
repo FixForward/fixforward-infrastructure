@@ -1,0 +1,111 @@
+name: Publish FixForward Images
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repository: FixForward/fixforward-identity-service
+            path: identity-service
+            image: fixforward-identity-service
+          - repository: FixForward/fixforward-api-gateway
+            path: api-gateway
+            image: fixforward-api-gateway
+          - repository: FixForward/fixforward-product-service
+            path: product-service
+            image: fixforward-product-service
+          - repository: FixForward/fixforward-provider-service
+            path: provider-service
+            image: fixforward-provider-service
+          - repository: FixForward/fixforward-repair-request-service
+            path: repair-request-service
+            image: fixforward-repair-request-service
+          - repository: FixForward/fixforward-matching-service
+            path: matching-service
+            image: fixforward-matching-service
+          - repository: FixForward/fixforward-ai-service
+            path: ai-service
+            image: fixforward-ai-service
+          - repository: FixForward/fixforward-document-service
+            path: document-service
+            image: fixforward-document-service
+          - repository: FixForward/fixforward-quotation-service
+            path: quotation-service
+            image: fixforward-quotation-service
+          - repository: kashyapking7540-art/r6-fixforward-booking-job-service
+            path: booking-job-service
+            image: fixforward-booking-job-service
+          - repository: FixForward/fixforward-notification-service
+            path: notification-service
+            image: fixforward-notification-service
+          - repository: FixForward/fixforward-lifecycle-service
+            path: lifecycle-service
+            image: fixforward-lifecycle-service
+          - repository: FixForward/fixforward-frontend
+            path: frontend
+            image: fixforward-frontend
+          - repository: FixForward/fixforward-ml-anomaly-worker
+            path: ml-anomaly-worker
+            image: fixforward-ml-anomaly-worker
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repository }}
+          ref: main
+          path: ${{ matrix.path }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image for scan
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.path }}
+          load: true
+          tags: local/${{ matrix.image }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+      - name: Scan image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: local/${{ matrix.image }}:${{ github.sha }}
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Publish image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.path }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.image }}
+
